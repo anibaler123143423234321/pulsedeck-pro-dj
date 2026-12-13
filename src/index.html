@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseDeck Pro</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="view-vertical">
+  <!-- Hidden native file inputs for non-Electron browser fallback -->
+  <input id="hiddenFileInput" type="file" multiple accept="audio/*,.mp3,.wav,.aif,.aiff,.flac,.m4a,.ogg,.aac,.mp4" style="display:none" />
+  <input id="hiddenFolderInput" type="file" webkitdirectory directory multiple style="display:none" />
+
+  <!-- TOP UTILITY BAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="mac-spacer"></div>
+      <select id="viewModeSelect" class="top-select" title="Modo de visualización de ondas">
+        <option value="vertical" selected>Vertical</option>
+        <option value="horizontal">Horizontal</option>
+      </select>
+      <button id="btnZoomOut" class="top-btn" title="Alejar forma de onda">-</button>
+      <button id="btnZoomIn" class="top-btn" title="Acercar forma de onda">+</button>
+      <button id="btnToggleMixer" class="top-btn" title="Mostrar/Ocultar Mixer EQ 3 bandas y Filtro">MIXER</button>
+      <button id="btnToggleFx" class="top-btn" title="Mostrar/Ocultar Rack de Efectos DJ">FX</button>
+      <button id="btnToggleSampler" class="top-btn" title="Mostrar/Ocultar Sampler SP-6">SP-6</button>
+      <button id="btnToggleRec" class="top-btn" title="Grabación de sesión WAV">REC</button>
+      <button id="btnMidi" class="top-btn" title="Conectar / Mapear controlador USB MIDI">MIDI</button>
+    </div>
+
+    <div class="topbar-brand">
+      <span class="brand-main">PulseDeck</span>
+      <span class="brand-disc"></span>
+      <span class="brand-pro">Pro</span>
+    </div>
+
+    <div class="topbar-right">
+      <span class="master-lbl">Master</span>
+      <canvas id="masterLedCanvas" class="master-led" width="110" height="14"></canvas>
+      <input id="masterVolSlider" class="mini-range" type="range" min="0" max="1.5" step="0.01" value="0.92" title="Volumen Master" />
+      <span id="platformBadge" class="top-chip" title="Multiplataforma macOS y Windows">MAC / WIN</span>
+      <span id="clockDisplay" class="clock-text">00:00</span>
+    </div>
+  </header>
+
+  <!-- HORIZONTAL WAVEFORM BAR (only visible when View = Horizontal) -->
+  <section id="horizontalWaveBar" class="horizontal-wave-bar hidden">
+    <canvas id="horizontalWaveCanvas"></canvas>
+  </section>
+
+  <!-- UPPER DUAL-DECK STAGE (Classic Vertical-Center Architecture) -->
+  <main class="decks-stage">
+    <!-- ==================== DECK 1 (LEFT) ==================== -->
+    <section id="deck1Zone" class="deck-panel deck-1" data-deck="1">
+      <div class="deck-edge-strip">
+        <div class="deck-num-badge d1">1</div>
+        <button class="edge-icon active" data-deck="1" data-padmode="cue" title="Hot Cues (1-8)">●</button>
+        <button class="edge-icon" data-deck="1" data-padmode="loop" title="Auto-Loop Pads">↻</button>
+        <button class="edge-icon" data-deck="1" data-padmode="sampler" title="Sampler Pads">▦</button>
+        <button id="btnBrake1" class="edge-icon" title="Freno de vinilo (Brake Stop)">⏹</button>
+      </div>
+
+      <div class="deck-body">
+        <!-- Deck 1 Top Track LCD -->
+        <div class="deck-lcd">
+          <div class="lcd-title-wrap">
+            <div id="d1Title" class="lcd-title">Sin pista cargada</div>
+            <div class="lcd-sub-controls">
+              <button id="d1Repeat" class="tiny-link">Repeat</button>
+              <button id="d1Tap" class="tiny-link" title="Golpea al ritmo para ajustar BPM manualmente">TAP</button>
+              <span id="d1Bpm" class="lcd-bpm">---.-</span>
+            </div>
+          </div>
+          <div class="lcd-right-meta">
+            <span id="d1Key" class="key-pill">--</span>
+            <span id="d1Duration" class="lcd-dur">00:00.0</span>
+            <button id="d1KeyLock" class="mini-sq" title="Key Lock">♪</button>
+            <button id="d1NudgeBack" class="mini-sq" title="Retroceder fase">&lt;</button>
+            <button id="d1NudgeFwd" class="mini-sq" title="Adelantar fase">&gt;</button>
+          </div>
+        </div>
+
+        <!-- Deck 1 Main Grid: Left (Pads + Overview + Loops) | Right (Platter + Pitch) -->
+        <div class="deck-split deck-split-1">
+          <div class="deck-pads-col">
+            <div id="d1PadsGrid" class="pads-grid"></div>
+            <div class="overview-wrap">
+              <canvas id="d1OverviewCanvas" class="overview-canvas"></canvas>
+            </div>
+            <div class="loop-strip" data-deck="1">
+              <div class="loop-row">
+                <button class="loop-nav" data-deck="1" data-loopact="half">&lt;</button>
+                <button class="loop-beat" data-deck="1" data-beats="0.5">1/2</button>
+                <button class="loop-beat" data-deck="1" data-beats="1">1</button>
+                <button class="loop-beat" data-deck="1" data-beats="2">2</button>
+                <button class="loop-beat" data-deck="1" data-beats="4">4</button>
+                <button class="loop-beat" data-deck="1" data-beats="8">8</button>
+                <button class="loop-beat" data-deck="1" data-beats="16">16</button>
+                <button class="loop-nav" data-deck="1" data-loopact="double">&gt;</button>
+              </div>
+              <div class="loop-row loop-row-secondary">
+                <button id="d1LoopToggle" class="loop-action-btn">AUTO LOOP</button>
+                <button id="d1LoopExit" class="loop-action-btn">EXIT LOOP</button>
+                <button id="d1LoadBtn" class="loop-action-btn load-file-btn">CARGAR PISTA</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="deck-platter-col">
+            <div class="platter-top-bar">
+              <button id="d1SyncOff" class="micro-btn" title="Quitar Sync">OFF</button>
+              <button id="d1Sync" class="micro-btn sync-btn" title="Sincronizar BPM con Deck 2 (S)">SYNC</button>
+              <button id="d1Cue" class="micro-btn cue-btn" title="Cue (W) • Clic der: Play desde Cue">◀</button>
+              <button id="d1Play" class="micro-btn play-btn" title="Play / Pause (Q)">▶</button>
+            </div>
+            <div class="platter-and-pitch">
+              <canvas id="d1PlatterCanvas" class="platter-canvas" width="156" height="156" title="Arrastra para hacer Scratch"></canvas>
+              <div class="pitch-rail">
+                <button id="d1PitchRange" class="pitch-range-btn" title="Cambiar rango (±8 / ±16 / ±50)">±8</button>
+                <div class="pitch-slider-wrap">
+                  <input id="d1PitchSlider" class="pitch-slider" type="range" min="-8" max="8" step="0.05" value="0" />
+                </div>
+                <button id="d1PitchReset" class="pitch-range-btn" title="Reset Pitch 0%">0</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CENTER VERTICAL WAVEFORMS ==================== -->
+    <section id="centerWaveColumn" class="center-wave-col">
+      <canvas id="centerWaveCanvas" class="center-wave-canvas" title="Arrastra verticalmente para mover la pista"></canvas>
+      <div class="micro-crossfader-bar">
+        <span class="cf-tag d1">1</span>
+        <input id="microCrossfader" class="micro-cf-slider" type="range" min="-1" max="1" step="0.01" value="0" title="Crossfader Deck 1 ↔ Deck 2 (Doble clic = Centro)" />
+        <span class="cf-tag d2">2</span>
+        <button id="btnQuickAutoMix" class="micro-auto-btn" title="Transición automática suave de 6s (Espacio)">AUTO</button>
+      </div>
+    </section>
+
+    <!-- ==================== DECK 2 (RIGHT — MIRRORED) ==================== -->
+    <section id="deck2Zone" class="deck-panel deck-2" data-deck="2">
+      <div class="deck-body">
+        <!-- Deck 2 Top Track LCD -->
+        <div class="deck-lcd">
+          <div class="lcd-title-wrap">
+            <div id="d2Title" class="lcd-title">Sin pista cargada</div>
+            <div class="lcd-sub-controls">
+              <button id="d2Repeat" class="tiny-link">Repeat</button>
+              <button id="d2Tap" class="tiny-link" title="Golpea al ritmo para ajustar BPM manualmente">TAP</button>
+              <span id="d2Bpm" class="lcd-bpm">---.-</span>
+            </div>
+          </div>
+          <div class="lcd-right-meta">
+            <span id="d2Key" class="key-pill">--</span>
+            <span id="d2Duration" class="lcd-dur">00:00.0</span>
+            <button id="d2KeyLock" class="mini-sq" title="Key Lock">♪</button>
+            <button id="d2NudgeBack" class="mini-sq" title="Retroceder fase">&lt;</button>
+            <button id="d2NudgeFwd" class="mini-sq" title="Adelantar fase">&gt;</button>
+          </div>
+        </div>
+
+        <!-- Deck 2 Mirrored Split: Left (Platter + Pitch) | Right (Pads + Overview + Loops) -->
+        <div class="deck-split deck-split-2">
+          <div class="deck-platter-col">
+            <div class="platter-top-bar">
+              <button id="d2SyncOff" class="micro-btn" title="Quitar Sync">OFF</button>
+              <button id="d2Sync" class="micro-btn sync-btn" title="Sincronizar BPM con Deck 1 (L)">SYNC</button>
+              <button id="d2Cue" class="micro-btn cue-btn" title="Cue (O) • Clic der: Play desde Cue">◀</button>
+              <button id="d2Play" class="micro-btn play-btn" title="Play / Pause (P)">▶</button>
+            </div>
+            <div class="platter-and-pitch">
+              <div class="pitch-rail">
+                <button id="d2PitchRange" class="pitch-range-btn" title="Cambiar rango (±8 / ±16 / ±50)">±8</button>
+                <div class="pitch-slider-wrap">
+                  <input id="d2PitchSlider" class="pitch-slider" type="range" min="-8" max="8" step="0.05" value="0" />
+                </div>
+                <button id="d2PitchReset" class="pitch-range-btn" title="Reset Pitch 0%">0</button>
+              </div>
+              <canvas id="d2PlatterCanvas" class="platter-canvas" width="156" height="156" title="Arrastra para hacer Scratch"></canvas>
+            </div>
+          </div>
+
+          <div class="deck-pads-col">
+            <div id="d2PadsGrid" class="pads-grid"></div>
+            <div class="overview-wrap">
+              <canvas id="d2OverviewCanvas" class="overview-canvas"></canvas>
+            </div>
+            <div class="loop-strip" data-deck="2">
+              <div class="loop-row">
+                <button class="loop-nav" data-deck="2" data-loopact="half">&lt;</button>
+                <button class="loop-beat" data-deck="2" data-beats="0.5">1/2</button>
+                <button class="loop-beat" data-deck="2" data-beats="1">1</button>
+                <button class="loop-beat" data-deck="2" data-beats="2">2</button>
+                <button class="loop-beat" data-deck="2" data-beats="4">4</button>
+                <button class="loop-beat" data-deck="2" data-beats="8">8</button>
+                <button class="loop-beat" data-deck="2" data-beats="16">16</button>
+                <button class="loop-nav" data-deck="2" data-loopact="double">&gt;</button>
+              </div>
+              <div class="loop-row loop-row-secondary">
+                <button id="d2LoopToggle" class="loop-action-btn">AUTO LOOP</button>
+                <button id="d2LoopExit" class="loop-action-btn">EXIT LOOP</button>
+                <button id="d2LoadBtn" class="loop-action-btn load-file-btn">CARGAR PISTA</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deck-edge-strip">
+        <div class="deck-num-badge d2">2</div>
+        <button class="edge-icon active" data-deck="2" data-padmode="cue" title="Hot Cues (1-8)">●</button>
+        <button class="edge-icon" data-deck="2" data-padmode="loop" title="Auto-Loop Pads">↻</button>
+        <button class="edge-icon" data-deck="2" data-padmode="sampler" title="Sampler Pads">▦</button>
+        <button id="btnBrake2" class="edge-icon" title="Freno de vinilo (Brake Stop)">⏹</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== COLLAPSIBLE PERFORMANCE DRAWERS ==================== -->
+  <!-- 1. MIXER DRAWER (EQ 3-Band + Kill + Filter + Channel Faders + Crossfader Curve) -->
+  <section id="drawerMixer" class="perf-drawer hidden">
+    <div class="drawer-mixer-grid">
+      <div class="mixer-ch">
+        <span class="ch-badge d1">DECK 1 MIXER</span>
+        <label class="knob-cell"><span>TRIM</span><input id="m1Trim" type="range" min="0" max="2" step="0.02" value="1" /></label>
+        <label class="knob-cell"><span>HIGH <button class="kill-chip" data-deck="1" data-band="high">K</button></span><input id="m1High" type="range" min="0" max="2" step="0.02" value="1" /></label>
+        <label class="knob-cell"><span>MID <button class="kill-chip" data-deck="1" data-band="mid">K</button></span><input id="m1Mid" type="range" min="0" max="2" step="0.02" value="1" /></label>
+        <label class="knob-cell"><span>LOW <button class="kill-chip" data-deck="1" data-band="low">K</button></span><input id="m1Low" type="range" min="0" max="2" step="0.02" value="1" /></label>
+        <label class="knob-cell filter-cell"><span>FILTER (LPF / HPF)</span><input id="m1Filter" type="range" min="-1" max="1" step="0.02" value="0" /></label>
+        <label class="knob-cell"><span>VOL 1</span><input id="m1Vol" type="range" min="0" max="1" step="0.01" value="0.88" /></label>
+      </div>
+
+      <div class="mixer-center-cf">
+        <div class="cf-title">CROSSFADER PRO</div>
+        <input id="drawerCrossfader" class="wide-cf" type="range" min="-1" max="1" step="0.01" value="0" />
+        <div class="cf-controls-row">
+          <select id="cfCurveSelect" class="top-select">
+            <option value="smooth" selected>Curva: Mezcla Suave</option>
+            <option value="linear">Curva: Lineal</option>
+            <option value="scratch">Curva: Scratch Cut</option>
+          </select>
+          <button id="btnAutoMixDrawer" class="top-btn active-blue">AUTO-MIX 6s</button>
+        </div>
+      </div>
+
+      <div class="mixer-ch">
+        <span class="ch-badge d2">DECK 2 MIXER</span>
+        <label class="knob-cell"><span>TRIM</span><input id="m2Trim" type="range" min="0" max="2" step="0.02" value="1" /></label>
+        <label class="knob-cell"><span>HIGH <button class="kill-chip" data-deck="2" data-band="high">K</button></span><input id="m2High" type="range" min="0" max="2" step="0.02" value="1" /></label>
+        <label class="knob-cell"><span>MID <button class="kill-chip" data-deck="2" data-band="mid">K</button></span><input id="m2Mid" type="range" min="0" max="2" step="0.02" value="1" /></label>
+        <label class="knob-cell"><span>LOW <button class="kill-chip" data-deck="2" data-band="low">K</button></span><input id="m2Low" type="range" min="0" max="2" step="0.02" value="1" /></label>
+        <label class="knob-cell filter-cell"><span>FILTER (LPF / HPF)</span><input id="m2Filter" type="range" min="-1" max="1" step="0.02" value="0" /></label>
+        <label class="knob-cell"><span>VOL 2</span><input id="m2Vol" type="range" min="0" max="1" step="0.01" value="0.88" /></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. FX DRAWER -->
+  <section id="drawerFx" class="perf-drawer hidden">
+    <div class="fx-drawer-row">
+      <div class="fx-unit">
+        <span class="ch-badge d1">FX UNIT 1</span>
+        <select id="fx1Type" class="top-select">
+          <option value="off">OFF</option>
+          <option value="echo">ECHO (BPM Sync)</option>
+          <option value="flanger">FLANGER JET</option>
+          <option value="reverb">HALL REVERB</option>
+        </select>
+        <select id="fx1Beat" class="top-select">
+          <option value="0.25">1/4 Beat</option>
+          <option value="0.5" selected>1/2 Beat</option>
+          <option value="0.75">3/4 Beat</option>
+          <option value="1">1 Beat</option>
+        </select>
+        <label class="fx-depth-lbl">DEPTH <input id="fx1Depth" type="range" min="0" max="1" step="0.02" value="0" /></label>
+      </div>
+
+      <div class="fx-unit">
+        <span class="ch-badge d2">FX UNIT 2</span>
+        <select id="fx2Type" class="top-select">
+          <option value="off">OFF</option>
+          <option value="echo">ECHO (BPM Sync)</option>
+          <option value="flanger">FLANGER JET</option>
+          <option value="reverb">HALL REVERB</option>
+        </select>
+        <select id="fx2Beat" class="top-select">
+          <option value="0.25">1/4 Beat</option>
+          <option value="0.5" selected>1/2 Beat</option>
+          <option value="0.75">3/4 Beat</option>
+          <option value="1">1 Beat</option>
+        </select>
+        <label class="fx-depth-lbl">DEPTH <input id="fx2Depth" type="range" min="0" max="1" step="0.02" value="0" /></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. SP-6 SAMPLER DRAWER -->
+  <section id="drawerSampler" class="perf-drawer hidden">
+    <div class="sampler-row">
+      <span class="ch-badge d1">SP-6 SAMPLER</span>
+      <div id="samplerPadsRow" class="sampler-pads"></div>
+      <label class="fx-depth-lbl">VOL <input id="samplerVol" type="range" min="0" max="1.2" step="0.02" value="0.85" /></label>
+      <button id="btnSamplerStop" class="top-btn">STOP</button>
+    </div>
+  </section>
+
+  <!-- 4. RECORDING & MIDI DRAWER -->
+  <section id="drawerRec" class="perf-drawer hidden">
+    <div class="rec-row">
+      <span class="ch-badge rec">GRABADORA WAV</span>
+      <button id="btnRecordStartStop" class="top-btn rec-action">● INICIAR GRABACIÓN</button>
+      <span id="recElapsed" class="rec-timer">00:00</span>
+      <span id="recHint" class="rec-hint">Se guarda en WAV estéreo 44.1 kHz y aparece automáticamente en el Crate "Recorded".</span>
+    </div>
+  </section>
+
+  <!-- ==================== LOWER CRATES & LIBRARY SECTION ==================== -->
+  <section class="library-section">
+    <!-- Library Toolbar -->
+    <div class="library-toolbar">
+      <div class="crate-tools">
+        <button id="btnNewCrate" class="lib-icon-btn" title="Crear nuevo Crate">+ Crate</button>
+        <button id="btnImportFolder" class="lib-icon-btn" title="Importar carpeta de música como Crate">📂 Carpeta</button>
+        <button id="btnImportFiles" class="lib-icon-btn" title="Agregar archivos MP3 / WAV / AIF / M4A / FLAC">+ Pistas</button>
+      </div>
+
+      <div class="lib-right-tools">
+        <button id="tabFiles" class="lib-tab-btn">Files</button>
+        <button id="tabBrowse" class="lib-tab-btn">Browse</button>
+        <button id="tabPrepare" class="lib-tab-btn">Prepare</button>
+        <button id="tabHistory" class="lib-tab-btn">History</button>
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input id="librarySearch" class="search-input" type="text" placeholder="Buscar canción, artista, BPM, key..." />
+        </div>
+        <button id="btnLoadSelected1" class="load-deck-pill d1">Cargar 1</button>
+        <button id="btnLoadSelected2" class="load-deck-pill d2">Cargar 2</button>
+      </div>
+    </div>
+
+    <!-- Crates Sidebar + Dark Library Grid -->
+    <div class="library-body">
+      <aside id="cratesSidebar" class="crates-sidebar"></aside>
+
+      <div class="library-table-wrap">
+        <table class="library-table">
+          <thead>
+            <tr>
+              <th class="col-num">#</th>
+              <th class="col-song">song</th>
+              <th class="col-artist">artist</th>
+              <th class="col-bpm">bpm</th>
+              <th class="col-key">key</th>
+              <th class="col-plays">plays</th>
+              <th class="col-genre">genre</th>
+              <th class="col-time">time</th>
+              <th class="col-file">filename</th>
+              <th class="col-actions">deck</th>
+            </tr>
+          </thead>
+          <tbody id="libraryTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOTTOM MICRO STATUS BAR -->
+  <footer class="statusbar">
+    <span id="statusMessage">PulseDeck Pro listo (macOS & Windows) — Arrastra tus pistas MP3/WAV/AIF o presiona ▶ en los decks.</span>
+    <span class="shortcuts-hint">Deck 1 [Q:Play W:Cue S:Sync 1-4:Cues] • Deck 2 [P:Play O:Cue L:Sync 7-0:Cues] • ←/→ Crossfader • Espacio: Auto-Mix</span>
+  </footer>
+
+  <script src="js/audio-engine.js"></script>
+  <script src="js/visual-renderers.js"></script>
+  <script src="js/midi-manager.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
