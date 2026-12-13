@@ -643,17 +643,127 @@
     });
     $(`m${deckNum}Filter`).ondblclick = (e) => { e.target.value = 0; e.target.dispatchEvent(new Event('input')); };
 
-    // FX Drawer controls
-    const updateFx = () => {
-      const type = $(`fx${deckNum}Type`).value;
-      const beat = parseFloat($(`fx${deckNum}Beat`).value);
-      const depthEl = $(`fx${deckNum}Depth`);
-      if (type !== 'off' && parseFloat(depthEl.value) < 0.05) depthEl.value = 0.45;
-      deck.setFx(type, parseFloat(depthEl.value), beat);
+    // 3-Slot Multi-FX Rack per Deck (27 Pro FX + Reverb Pro pre-selected in Slot 1!)
+    buildFxSlotsForDeck(deckNum);
+  }
+
+  function buildFxSlotsForDeck(deckNum) {
+    const deck = deckNum === 1 ? engine.deck1 : engine.deck2;
+    const container = $(`fx${deckNum}SlotsRow`);
+    container.innerHTML = '';
+
+    // Preload Slot 1 = Reverb Pro (Hall), Slot 2 = Echo (BPM Sync), Slot 3 = Jet Flanger
+    const defaults = ['reverb_pro', 'echo', 'jet_flanger'];
+    const slotUiRefs = [];
+
+    for (let s = 0; s < 3; s++) {
+      const slotIdx = s;
+      const card = document.createElement('div');
+      card.className = 'fx-slot-card';
+
+      const top = document.createElement('div');
+      top.className = 'fx-slot-top';
+
+      const onBtn = document.createElement('button');
+      onBtn.className = 'fx-on-btn';
+      onBtn.textContent = `FX${s + 1}`;
+
+      const sel = document.createElement('select');
+      sel.className = 'fx-slot-select';
+      (window.FX_CATALOG || []).forEach((fx) => {
+        const opt = document.createElement('option');
+        opt.value = fx.id;
+        opt.textContent = fx.name;
+        if (fx.id === defaults[s]) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      top.appendChild(onBtn);
+      top.appendChild(sel);
+
+      const depthWrap = document.createElement('div');
+      depthWrap.className = 'fx-slot-depth';
+      const depthSlider = document.createElement('input');
+      depthSlider.type = 'range';
+      depthSlider.min = '0';
+      depthSlider.max = '1';
+      depthSlider.step = '0.02';
+      depthSlider.value = s === 0 ? '0.52' : '0.45';
+      const depthPct = document.createElement('span');
+      depthPct.textContent = `${Math.round(parseFloat(depthSlider.value) * 100)}%`;
+
+      depthWrap.appendChild(depthSlider);
+      depthWrap.appendChild(depthPct);
+
+      card.appendChild(top);
+      card.appendChild(depthWrap);
+      container.appendChild(card);
+
+      let isOn = false;
+      const pushSlot = () => {
+        const depth = parseFloat(depthSlider.value);
+        depthPct.textContent = `${Math.round(depth * 100)}%`;
+        card.classList.toggle('on', isOn && sel.value !== 'off');
+        onBtn.classList.toggle('on', isOn && sel.value !== 'off');
+        deck.setFxSlot(slotIdx, {
+          type: sel.value,
+          enabled: isOn,
+          depth,
+          beatDiv: parseFloat($(`fx${deckNum}Beat`).value),
+          tone: parseFloat($(`fx${deckNum}Tone`).value)
+        });
+      };
+
+      onBtn.onclick = () => {
+        engine.ensureResumed();
+        isOn = !isOn;
+        pushSlot();
+        if (isOn) setStatus(`Deck ${deckNum} FX${slotIdx + 1}: ${sel.options[sel.selectedIndex].text} ACTIVO`);
+      };
+      sel.onchange = () => {
+        if (sel.value === 'off') isOn = false;
+        pushSlot();
+      };
+      depthSlider.oninput = () => pushSlot();
+
+      slotUiRefs.push({
+        activateWith(fxId, depthVal) {
+          sel.value = fxId;
+          depthSlider.value = String(depthVal);
+          isOn = !isOn || sel.value !== fxId ? true : false;
+          pushSlot();
+        },
+        togglePreset(fxId, depthVal) {
+          if (isOn && sel.value === fxId) {
+            isOn = false;
+          } else {
+            sel.value = fxId;
+            depthSlider.value = String(depthVal);
+            isOn = true;
+          }
+          pushSlot();
+          return isOn;
+        },
+        refreshShared() { pushSlot(); }
+      });
+    }
+
+    $(`fx${deckNum}Beat`).onchange = () => slotUiRefs.forEach((r) => r.refreshShared());
+    $(`fx${deckNum}Tone`).oninput = () => slotUiRefs.forEach((r) => r.refreshShared());
+
+    // Quick 1-click ★ REVERB PRO and ECHO OUT buttons
+    $(`btnQuickReverb${deckNum}`).onclick = (e) => {
+      engine.ensureResumed();
+      const active = slotUiRefs[0].togglePreset('reverb_pro', 0.58);
+      e.target.classList.toggle('active', active);
+      setStatus(`Deck ${deckNum}: ★ Reverb Pro (Hall Studio) ${active ? 'ACTIVADO' : 'desactivado'}.`);
     };
-    $(`fx${deckNum}Type`).onchange = updateFx;
-    $(`fx${deckNum}Beat`).onchange = updateFx;
-    $(`fx${deckNum}Depth`).oninput = updateFx;
+    $(`btnQuickEchoOut${deckNum}`).onclick = (e) => {
+      engine.ensureResumed();
+      const active = slotUiRefs[1].togglePreset('echo_out', 0.65);
+      e.target.classList.toggle('active', active);
+      setStatus(`Deck ${deckNum}: ★ Echo Out (Echo + Epic Reverb) ${active ? 'ACTIVADO' : 'desactivado'}.`);
+    };
   }
 
   // ==================== GLOBAL & DRAWER CONTROLS ====================
@@ -707,8 +817,44 @@
     };
     bindDrawer('btnToggleMixer', 'drawerMixer');
     bindDrawer('btnToggleFx', 'drawerFx');
+    bindDrawer('btnToggleStems', 'drawerStems');
     bindDrawer('btnToggleSampler', 'drawerSampler');
     bindDrawer('btnToggleRec', 'drawerRec');
+
+    // Expansions Modal
+    $('btnExpansions').onclick = () => $('expansionsModal').classList.remove('hidden');
+    $('btnCloseExpansions').onclick = () => $('expansionsModal').classList.add('hidden');
+    $('expansionsModal').onclick = (e) => {
+      if (e.target.id === 'expansionsModal') $('expansionsModal').classList.add('hidden');
+    };
+
+    // Live Stems Buttons
+    document.querySelectorAll('.stem-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const deck = btn.dataset.deck === '1' ? engine.deck1 : engine.deck2;
+        const stem = btn.dataset.stem;
+        const next = !deck.stemState[stem];
+        deck.setStem(stem, next);
+        btn.classList.toggle('active', next);
+      };
+    });
+    document.querySelectorAll('.stem-preset-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const dNum = btn.dataset.deck;
+        const deck = dNum === '1' ? engine.deck1 : engine.deck2;
+        const p = btn.dataset.preset;
+        const cfg = p === 'acapella'
+          ? { vocal: true, inst: false, bass: false }
+          : p === 'inst'
+            ? { vocal: false, inst: true, bass: true }
+            : { vocal: true, inst: true, bass: true };
+        Object.keys(cfg).forEach((s) => {
+          deck.setStem(s, cfg[s]);
+          const sb = document.querySelector(`.stem-btn[data-deck="${dNum}"][data-stem="${s}"]`);
+          if (sb) sb.classList.toggle('active', cfg[s]);
+        });
+      };
+    });
 
     // Master Volume
     $('masterVolSlider').oninput = (e) => engine.setMasterVolume(parseFloat(e.target.value));

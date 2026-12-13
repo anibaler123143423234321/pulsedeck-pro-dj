@@ -22,7 +22,8 @@
       <button id="btnZoomOut" class="top-btn" title="Alejar forma de onda">-</button>
       <button id="btnZoomIn" class="top-btn" title="Acercar forma de onda">+</button>
       <button id="btnToggleMixer" class="top-btn" title="Mostrar/Ocultar Mixer EQ 3 bandas y Filtro">MIXER</button>
-      <button id="btnToggleFx" class="top-btn" title="Mostrar/Ocultar Rack de Efectos DJ">FX</button>
+      <button id="btnToggleFx" class="top-btn active-blue" title="Mostrar/Ocultar 3-Slot Multi-FX + Reverb Pro (27 Efectos)">FX PRO</button>
+      <button id="btnToggleStems" class="top-btn" title="Mostrar/Ocultar Stems en vivo (Vocal / Melodía / Bajo)">STEMS</button>
       <button id="btnToggleSampler" class="top-btn" title="Mostrar/Ocultar Sampler SP-6">SP-6</button>
       <button id="btnToggleRec" class="top-btn" title="Grabación de sesión WAV">REC</button>
       <button id="btnMidi" class="top-btn" title="Conectar / Mapear controlador USB MIDI">MIDI</button>
@@ -39,6 +40,7 @@
       <canvas id="masterLedCanvas" class="master-led" width="110" height="14"></canvas>
       <input id="masterVolSlider" class="mini-range" type="range" min="0" max="1.5" step="0.01" value="0.92" title="Volumen Master" />
       <span id="platformBadge" class="top-chip" title="Multiplataforma macOS y Windows">MAC / WIN</span>
+      <button id="btnExpansions" class="top-btn" title="Ver todas las Expansiones y Packs de Efectos activados">Expansions</button>
       <span id="clockDisplay" class="clock-text">00:00</span>
     </div>
   </header>
@@ -257,44 +259,111 @@
     </div>
   </section>
 
-  <!-- 2. FX DRAWER -->
-  <section id="drawerFx" class="perf-drawer hidden">
-    <div class="fx-drawer-row">
-      <div class="fx-unit">
-        <span class="ch-badge d1">FX UNIT 1</span>
-        <select id="fx1Type" class="top-select">
-          <option value="off">OFF</option>
-          <option value="echo">ECHO (BPM Sync)</option>
-          <option value="flanger">FLANGER JET</option>
-          <option value="reverb">HALL REVERB</option>
-        </select>
-        <select id="fx1Beat" class="top-select">
-          <option value="0.25">1/4 Beat</option>
-          <option value="0.5" selected>1/2 Beat</option>
-          <option value="0.75">3/4 Beat</option>
-          <option value="1">1 Beat</option>
-        </select>
-        <label class="fx-depth-lbl">DEPTH <input id="fx1Depth" type="range" min="0" max="1" step="0.02" value="0" /></label>
+  <!-- 2. FX PRO DRAWER (3-Slot Multi-FX per Deck + Reverb Pro Studio — 27 Effects!) -->
+  <section id="drawerFx" class="perf-drawer">
+    <div class="fx-pro-grid">
+      <!-- FX UNIT 1 (Deck 1) -->
+      <div class="fx-unit-panel">
+        <div class="fx-unit-header">
+          <span class="ch-badge d1">FX UNIT 1 (DECK 1)</span>
+          <button id="btnQuickReverb1" class="quick-verb-btn" title="Activar Reverb Pro Studio al instante en Deck 1">★ REVERB PRO</button>
+          <button id="btnQuickEchoOut1" class="quick-verb-btn" title="Transición Echo Out + Epic Reverb">ECHO OUT</button>
+          <select id="fx1Beat" class="top-select" title="Sincronización al beat">
+            <option value="0.125">1/8 B</option>
+            <option value="0.25">1/4 B</option>
+            <option value="0.5" selected>1/2 B</option>
+            <option value="0.75">3/4 B</option>
+            <option value="1">1 Beat</option>
+            <option value="2">2 Beats</option>
+          </select>
+          <label class="fx-tone-lbl" title="Brillo / Tono de Reverb Pro">TONE <input id="fx1Tone" type="range" min="0.1" max="1" step="0.02" value="0.72" /></label>
+        </div>
+        <div id="fx1SlotsRow" class="fx-slots-row"></div>
       </div>
 
-      <div class="fx-unit">
-        <span class="ch-badge d2">FX UNIT 2</span>
-        <select id="fx2Type" class="top-select">
-          <option value="off">OFF</option>
-          <option value="echo">ECHO (BPM Sync)</option>
-          <option value="flanger">FLANGER JET</option>
-          <option value="reverb">HALL REVERB</option>
-        </select>
-        <select id="fx2Beat" class="top-select">
-          <option value="0.25">1/4 Beat</option>
-          <option value="0.5" selected>1/2 Beat</option>
-          <option value="0.75">3/4 Beat</option>
-          <option value="1">1 Beat</option>
-        </select>
-        <label class="fx-depth-lbl">DEPTH <input id="fx2Depth" type="range" min="0" max="1" step="0.02" value="0" /></label>
+      <!-- FX UNIT 2 (Deck 2) -->
+      <div class="fx-unit-panel">
+        <div class="fx-unit-header">
+          <span class="ch-badge d2">FX UNIT 2 (DECK 2)</span>
+          <button id="btnQuickReverb2" class="quick-verb-btn" title="Activar Reverb Pro Studio al instante en Deck 2">★ REVERB PRO</button>
+          <button id="btnQuickEchoOut2" class="quick-verb-btn" title="Transición Echo Out + Epic Reverb">ECHO OUT</button>
+          <select id="fx2Beat" class="top-select" title="Sincronización al beat">
+            <option value="0.125">1/8 B</option>
+            <option value="0.25">1/4 B</option>
+            <option value="0.5" selected>1/2 B</option>
+            <option value="0.75">3/4 B</option>
+            <option value="1">1 Beat</option>
+            <option value="2">2 Beats</option>
+          </select>
+          <label class="fx-tone-lbl" title="Brillo / Tono de Reverb Pro">TONE <input id="fx2Tone" type="range" min="0.1" max="1" step="0.02" value="0.72" /></label>
+        </div>
+        <div id="fx2SlotsRow" class="fx-slots-row"></div>
       </div>
     </div>
   </section>
+
+  <!-- 2B. LIVE STEMS DRAWER -->
+  <section id="drawerStems" class="perf-drawer hidden">
+    <div class="stems-drawer-grid">
+      <div class="stems-unit">
+        <span class="ch-badge d1">STEMS DECK 1</span>
+        <button class="stem-btn active" data-deck="1" data-stem="vocal">VOCALS</button>
+        <button class="stem-btn active" data-deck="1" data-stem="inst">MELODY / HI</button>
+        <button class="stem-btn active" data-deck="1" data-stem="bass">BASS / DRUMS</button>
+        <button class="stem-preset-btn" data-deck="1" data-preset="acapella">Solo Vocal</button>
+        <button class="stem-preset-btn" data-deck="1" data-preset="inst">Instrumental</button>
+        <button class="stem-preset-btn" data-deck="1" data-preset="all">Reset</button>
+      </div>
+      <div class="stems-unit">
+        <span class="ch-badge d2">STEMS DECK 2</span>
+        <button class="stem-btn active" data-deck="2" data-stem="vocal">VOCALS</button>
+        <button class="stem-btn active" data-deck="2" data-stem="inst">MELODY / HI</button>
+        <button class="stem-btn active" data-deck="2" data-stem="bass">BASS / DRUMS</button>
+        <button class="stem-preset-btn" data-deck="2" data-preset="acapella">Solo Vocal</button>
+        <button class="stem-preset-btn" data-deck="2" data-preset="inst">Instrumental</button>
+        <button class="stem-preset-btn" data-deck="2" data-preset="all">Reset</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXPANSIONS SUITE MODAL -->
+  <div id="expansionsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">PulseDeck Pro — Expansions & FX Packs (Todas Activas)</div>
+          <div class="modal-sub">Motor DSP 100% nativo incluido sin licencias • Compatible con macOS y Windows</div>
+        </div>
+        <button id="btnCloseExpansions" class="top-btn">✕ Cerrar</button>
+      </div>
+      <div class="expansions-grid">
+        <div class="exp-card active">
+          <div class="exp-head"><span>★ Reverb Pro & Core FX</span><span class="exp-pill">ACTIVA</span></div>
+          <p>Reverb Pro (Hall Studio con HPF 185Hz), Epic Reverb (Arena 5.4s), Space Verb (6.8s), Plate Reverb Vocal, Echo Out, HPF/LPF Dub Echo, Flanger y Phaser.</p>
+        </div>
+        <div class="exp-card active">
+          <div class="exp-head"><span>Wolf Suite FX Pack</span><span class="exp-pill">ACTIVA</span></div>
+          <p>Efectos esenciales de club: Tremolo BPM, Transform Gate (stutter rítmico), Bit Crush, Club Overdrive y Shredder Chop.</p>
+        </div>
+        <div class="exp-card active">
+          <div class="exp-head"><span>Back Suite (Analog Pack)</span><span class="exp-pill">ACTIVA</span></div>
+          <p>Procesamiento cálido estilo analógico: Tape Echo con modulación wow/flutter, Auto Filter LFO y Vinyl Dub Delay.</p>
+        </div>
+        <div class="exp-card active">
+          <div class="exp-head"><span>Jet Suite (Rave & Transitions)</span><span class="exp-pill">ACTIVA</span></div>
+          <p>Transiciones de alta energía: Jet Flanger resonante, Shepard Riser infinito, Noise Sweep (Whoosh) y Noise Pulse sincronizado al BPM.</p>
+        </div>
+        <div class="exp-card active">
+          <div class="exp-head"><span>Chip Suite (8-Bit & Glitch)</span><span class="exp-pill">ACTIVA</span></div>
+          <p>Efectos digitales y retro: Crush Echo 8-Bit, Side Ping Delay estéreo y Lo-Fi Radio Band.</p>
+        </div>
+        <div class="exp-card active">
+          <div class="exp-head"><span>Live Stems + SP-6 + WAV Rec + MIDI</span><span class="exp-pill">ACTIVA</span></div>
+          <p>Aislamiento en vivo Vocal/Melodía/Bajo, Sampler de 6 pads, Grabación WAV 44.1 kHz sin pérdidas y soporte USB MIDI (CoreMIDI Mac / WinMM).</p>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- 3. SP-6 SAMPLER DRAWER -->
   <section id="drawerSampler" class="perf-drawer hidden">
@@ -372,6 +441,7 @@
     <span class="shortcuts-hint">Deck 1 [Q:Play W:Cue S:Sync 1-4:Cues] • Deck 2 [P:Play O:Cue L:Sync 7-0:Cues] • ←/→ Crossfader • Espacio: Auto-Mix</span>
   </footer>
 
+  <script src="js/fx-suite.js"></script>
   <script src="js/audio-engine.js"></script>
   <script src="js/visual-renderers.js"></script>
   <script src="js/midi-manager.js"></script>

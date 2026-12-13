@@ -280,41 +280,27 @@ class DjDeck {
     this.colorFilter.frequency.value = 1000;
     this.colorFilter.Q.value = 1.6;
 
-    // FX parallel send/return
-    this.dryGain = ctx.createGain();
-    this.dryGain.gain.value = 1.0;
-    this.fxSend = ctx.createGain();
-    this.fxSend.gain.value = 0.0;
-    this.fxWetGain = ctx.createGain();
-    this.fxWetGain.gain.value = 0.0;
+    // 3-Slot Multi-FX Rack (FX1 -> FX2 -> FX3) powered by DjFxSlot (27 Pro FX + Reverb Pro!)
+    this.fxSlots = [
+      new window.DjFxSlot(ctx),
+      new window.DjFxSlot(ctx),
+      new window.DjFxSlot(ctx)
+    ];
 
-    // Echo delay loop
-    this.delayNode = ctx.createDelay(2.5);
-    this.delayNode.delayTime.value = 0.25;
-    this.delayFeedback = ctx.createGain();
-    this.delayFeedback.gain.value = 0.45;
-    this.delayDamp = ctx.createBiquadFilter();
-    this.delayDamp.type = 'lowpass';
-    this.delayDamp.frequency.value = 3400;
+    // Live 3-Band Stems Isolator (Bass/Drums < 240Hz, Vocals 300Hz-3.2kHz, Highs/Inst > 3.2kHz)
+    this.stemBassFilter = ctx.createBiquadFilter();
+    this.stemBassFilter.type = 'lowshelf';
+    this.stemBassFilter.frequency.value = 220;
+    this.stemVocalFilter = ctx.createBiquadFilter();
+    this.stemVocalFilter.type = 'peaking';
+    this.stemVocalFilter.frequency.value = 1350;
+    this.stemVocalFilter.Q.value = 0.65;
+    this.stemInstFilter = ctx.createBiquadFilter();
+    this.stemInstFilter.type = 'highshelf';
+    this.stemInstFilter.frequency.value = 3400;
 
-    // Flanger LFO delay
-    this.flangerDelay = ctx.createDelay(0.05);
-    this.flangerDelay.delayTime.value = 0.004;
-    this.flangerLfo = ctx.createOscillator();
-    this.flangerLfo.frequency.value = 0.35;
-    this.flangerLfoDepth = ctx.createGain();
-    this.flangerLfoDepth.gain.value = 0.0025;
-    this.flangerLfo.connect(this.flangerLfoDepth);
-    this.flangerLfoDepth.connect(this.flangerDelay.delayTime);
-    this.flangerLfo.start();
-    this.flangerFeedback = ctx.createGain();
-    this.flangerFeedback.gain.value = 0.52;
+    this.stemState = { vocal: true, inst: true, bass: true };
 
-    // Reverb convolver
-    this.reverbNode = ctx.createConvolver();
-    this.reverbNode.buffer = this.createHallImpulse(ctx);
-
-    this.fxMerge = ctx.createGain();
     this.channelVolNode = ctx.createGain();
     this.channelVolNode.gain.value = 0.88;
 
@@ -325,20 +311,22 @@ class DjDeck {
     this.analyser.fftSize = 256;
     this.meterArray = new Float32Array(this.analyser.fftSize);
 
-    // Connect main spine
+    // Connect main spine:
+    // Input -> Trim -> 3-Band EQ -> Stems Isolator -> Color Filter -> FX1 -> FX2 -> FX3 -> ChVol -> Crossfade -> Analyser -> Master
     this.inputNode.connect(this.trimNode);
     this.trimNode.connect(this.eqLow);
     this.eqLow.connect(this.eqMid);
     this.eqMid.connect(this.eqHigh);
-    this.eqHigh.connect(this.colorFilter);
+    this.eqHigh.connect(this.stemBassFilter);
+    this.stemBassFilter.connect(this.stemVocalFilter);
+    this.stemVocalFilter.connect(this.stemInstFilter);
+    this.stemInstFilter.connect(this.colorFilter);
 
-    this.colorFilter.connect(this.dryGain);
-    this.dryGain.connect(this.fxMerge);
+    this.colorFilter.connect(this.fxSlots[0].input);
+    this.fxSlots[0].output.connect(this.fxSlots[1].input);
+    this.fxSlots[1].output.connect(this.fxSlots[2].input);
+    this.fxSlots[2].output.connect(this.channelVolNode);
 
-    this.colorFilter.connect(this.fxSend);
-    this.fxWetGain.connect(this.fxMerge);
-
-    this.fxMerge.connect(this.channelVolNode);
     this.channelVolNode.connect(this.crossfadeNode);
     this.crossfadeNode.connect(this.analyser);
     this.analyser.connect(destinationNode);
@@ -814,55 +802,27 @@ class DjDeck {
     }
   }
 
-  setFx(type, depth, beatDiv) {
-    this.fxType = type;
-    this.fxDepth = Math.max(0, Math.min(1, depth));
-    if (beatDiv) this.fxBeatDiv = beatDiv;
-
-    try { this.fxSend.disconnect(); } catch {}
-    try { this.delayNode.disconnect(); } catch {}
-    try { this.delayDamp.disconnect(); } catch {}
-    try { this.delayFeedback.disconnect(); } catch {}
-    try { this.flangerDelay.disconnect(); } catch {}
-    try { this.flangerFeedback.disconnect(); } catch {}
-    try { this.reverbNode.disconnect(); } catch {}
-
+  setStem(stemName, active) {
+    this.stemState[stemName] = !!active;
     const t = this.ctx.currentTime;
-    if (type === 'off' || this.fxDepth <= 0.01) {
-      this.fxSend.gain.setTargetAtTime(0, t, 0.02);
-      this.fxWetGain.gain.setTargetAtTime(0, t, 0.02);
-      this.dryGain.gain.setTargetAtTime(1, t, 0.02);
-      return;
-    }
+    this.stemBassFilter.gain.setTargetAtTime(this.stemState.bass ? 0 : -34, t, 0.02);
+    this.stemVocalFilter.gain.setTargetAtTime(this.stemState.vocal ? 0 : -28, t, 0.02);
+    this.stemInstFilter.gain.setTargetAtTime(this.stemState.inst ? 0 : -30, t, 0.02);
+  }
 
-    this.fxSend.gain.setTargetAtTime(1.0, t, 0.02);
-    this.fxWetGain.gain.setTargetAtTime(this.fxDepth * 0.9, t, 0.02);
-    this.dryGain.gain.setTargetAtTime(type === 'reverb' ? 1 - this.fxDepth * 0.3 : 1.0, t, 0.02);
-
-    if (type === 'echo') {
-      this.updateEchoTime();
-      this.delayFeedback.gain.setTargetAtTime(0.35 + this.fxDepth * 0.42, t, 0.02);
-      this.fxSend.connect(this.delayNode);
-      this.delayNode.connect(this.delayDamp);
-      this.delayDamp.connect(this.fxWetGain);
-      this.delayDamp.connect(this.delayFeedback);
-      this.delayFeedback.connect(this.delayNode);
-    } else if (type === 'flanger') {
-      this.flangerFeedback.gain.setTargetAtTime(0.3 + this.fxDepth * 0.48, t, 0.02);
-      this.fxSend.connect(this.flangerDelay);
-      this.flangerDelay.connect(this.fxWetGain);
-      this.flangerDelay.connect(this.flangerFeedback);
-      this.flangerFeedback.connect(this.flangerDelay);
-    } else if (type === 'reverb') {
-      this.fxSend.connect(this.reverbNode);
-      this.reverbNode.connect(this.fxWetGain);
-    }
+  setFxSlot(slotIdx, opts) {
+    if (slotIdx < 0 || slotIdx >= this.fxSlots.length) return;
+    const bpm = this.effectiveBpm || 124;
+    this.fxSlots[slotIdx].configure({ ...opts, bpm });
   }
 
   updateEchoTime() {
     const bpm = this.effectiveBpm || 124;
-    const sec = Math.max(0.05, Math.min(2.2, (60 / bpm) * this.fxBeatDiv));
-    this.delayNode.delayTime.setTargetAtTime(sec, this.ctx.currentTime, 0.02);
+    for (const slot of this.fxSlots) {
+      if (slot.enabled && slot.type !== 'off') {
+        slot.updateLiveParameters(bpm);
+      }
+    }
   }
 
   readPeakLevel() {
