@@ -136,6 +136,12 @@ body.is-mac-electron .mac-spacer {
   font-weight: 600;
 }
 .master-led {
+  width: 110px;
+  min-width: 110px;
+  max-width: 110px;
+  height: 14px;
+  flex-shrink: 0;
+  display: block;
   background: #0a0b0e;
   border: 1px solid #2b2f38;
   border-radius: 2px;
@@ -154,6 +160,49 @@ body.is-mac-electron .mac-spacer {
   border-radius: 3px;
   padding: 2px 6px;
 }
+
+/* Real-time Laptop CPU Meter (Serato DJ Pro style) */
+.cpu-meter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #0d1016;
+  border: 1px solid #2b3140;
+  border-radius: 3px;
+  padding: 2px 7px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.cpu-lbl {
+  font-size: 9px;
+  font-weight: 800;
+  color: #94a3b8;
+  letter-spacing: 0.4px;
+}
+.cpu-bar-track {
+  width: 44px;
+  height: 7px;
+  background: #1c212c;
+  border-radius: 2px;
+  overflow: hidden;
+  border: 1px solid #2a3140;
+}
+.cpu-bar-fill {
+  height: 100%;
+  width: 10%;
+  background: #22c55e;
+  transition: width 0.35s ease, background-color 0.35s ease;
+}
+.cpu-bar-fill.warn { background: #f59e0b; }
+.cpu-bar-fill.hot { background: #ef4444; }
+.cpu-pct {
+  font-family: "SF Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  color: #e2e8f0;
+  min-width: 28px;
+  text-align: right;
+}
 .clock-text {
   font-family: "SF Mono", Consolas, monospace;
   font-size: 11px;
@@ -164,6 +213,7 @@ body.is-mac-electron .mac-spacer {
 
 /* ==================== HORIZONTAL WAVEFORM BAR ==================== */
 .horizontal-wave-bar {
+  position: relative;
   height: 106px;
   min-height: 106px;
   background: #050608;
@@ -176,12 +226,163 @@ body.is-mac-electron .mac-spacer {
   cursor: ew-resize;
 }
 
+/* Floating Pro Waveform Zoom HUD */
+.wave-zoom-hud {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(11, 14, 20, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 4px;
+  padding: 2px 3px;
+  backdrop-filter: blur(4px);
+}
+.wave-zoom-vertical {
+  top: 5px;
+  right: 5px;
+}
+body.view-horizontal .wave-zoom-vertical {
+  display: none;
+}
+.wz-btn, .wz-val {
+  background: #1b202b;
+  color: #e2e8f0;
+  border: 1px solid #303748;
+  border-radius: 2px;
+  height: 18px;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 5px;
+  line-height: 1;
+}
+.wz-btn:hover, .wz-val:hover {
+  background: #0b74ba;
+  border-color: #38bdf8;
+  color: #fff;
+}
+.wz-val {
+  font-family: "SF Mono", Consolas, monospace;
+  font-size: 9.5px;
+  min-width: 34px;
+  color: #7dd3fc;
+}
+
+/* ==================== SMART BEATMATCH & PHASE STRIP ==================== */
+.beatmatch-strip {
+  height: 26px;
+  min-height: 26px;
+  background: linear-gradient(180deg, #161922 0%, #101218 100%);
+  border-bottom: 1px solid #242936;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  gap: 10px;
+}
+.bm-left, .bm-center, .bm-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.bm-deck-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+  font-family: "SF Mono", Consolas, monospace;
+}
+.bm-deck-tag.d1 strong { color: #38bdf8; }
+.bm-deck-tag.d2 strong { color: #f59e0b; }
+.bm-sep { font-size: 9px; color: #475569; font-weight: 700; }
+.bm-meter-lbl {
+  font-size: 9px;
+  font-weight: 800;
+  color: #64748b;
+  letter-spacing: 0.4px;
+}
+.phase-meter-canvas {
+  width: 144px;
+  min-width: 144px;
+  max-width: 144px;
+  height: 14px;
+  display: block;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.bm-status {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid #2b3242;
+  background: #141821;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+.bm-status.bpm_ok, .bm-status.locked {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #4ade80;
+}
+.bm-status.bpm_mismatch, .bm-status.drift {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fbbf24;
+}
+.bm-status.clash {
+  background: rgba(220, 38, 38, 0.25);
+  border-color: #f87171;
+  color: #fecaca;
+  animation: bmPulseAlert 0.75s ease-in-out infinite alternate;
+}
+@keyframes bmPulseAlert {
+  from { box-shadow: 0 0 0 rgba(239, 68, 68, 0.1); }
+  to { box-shadow: 0 0 10px rgba(239, 68, 68, 0.65); }
+}
+
+.bm-assist-btn {
+  background: #1d222d;
+  color: #94a3b8;
+  border: 1px solid #343c4e;
+  border-radius: 3px;
+  padding: 2px 9px;
+  height: 19px;
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+  letter-spacing: 0.3px;
+}
+.bm-assist-btn:hover { color: #fff; border-color: #64748b; }
+.bm-assist-btn.active {
+  background: linear-gradient(180deg, #059669 0%, #047857 100%);
+  border-color: #34d399;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.45);
+}
+.bm-align-btn {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  border: 1px solid #38bdf8;
+  color: #ffffff;
+  border-radius: 3px;
+  padding: 2px 8px;
+  height: 19px;
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.bm-align-btn:hover { filter: brightness(1.12); }
+
 /* ==================== UPPER DUAL-DECK STAGE ==================== */
 .decks-stage {
   display: flex;
   align-items: stretch;
-  height: 274px;
-  min-height: 262px;
+  height: 290px;
+  min-height: 278px;
   background: #0e0f12;
   border-bottom: 2px solid #08090b;
 }
@@ -190,7 +391,14 @@ body.is-mac-electron .mac-spacer {
   flex: 1;
   display: flex;
   min-width: 0;
-  background: var(--bg-deck);
+  background: linear-gradient(180deg, #161920 0%, #111318 100%);
+  border-top: 2px solid transparent;
+}
+.deck-panel.deck-1 {
+  border-top-color: rgba(30, 167, 253, 0.55);
+}
+.deck-panel.deck-2 {
+  border-top-color: rgba(245, 158, 11, 0.55);
 }
 .deck-panel.drag-over {
   outline: 2px solid var(--blue-bright);
@@ -360,23 +568,23 @@ body.is-mac-electron .mac-spacer {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   grid-template-rows: repeat(2, 1fr);
-  gap: 3px;
-  height: 82px;
+  gap: 4px;
+  height: 104px;
 }
 
 .cue-pad {
-  background: #1a1d23;
-  border: 1px solid #2b303b;
-  border-radius: 2px;
+  background: linear-gradient(180deg, #1d212a 0%, #151820 100%);
+  border: 1px solid #2c3342;
+  border-radius: 4px;
   color: #64748b;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transition: transform 0.05s ease;
+  transition: transform 0.05s ease, border-color 0.12s ease;
 }
 .cue-pad:hover {
   border-color: #4b5563;
@@ -396,7 +604,7 @@ body.is-mac-electron .mac-spacer {
 }
 
 .overview-wrap {
-  height: 36px;
+  height: 14px;
   width: 100%;
 }
 .overview-canvas {
@@ -404,7 +612,7 @@ body.is-mac-electron .mac-spacer {
   height: 100%;
   display: block;
   cursor: pointer;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 
 /* Two-Row Loop Bar (matches screenshot!) */
@@ -481,7 +689,7 @@ body.is-mac-electron .mac-spacer {
 
 .platter-top-bar {
   display: grid;
-  grid-template-columns: 0.8fr 1.2fr 0.9fr 1fr;
+  grid-template-columns: 0.72fr 1.05fr 0.78fr 0.92fr 0.75fr;
   gap: 3px;
 }
 .micro-btn {
@@ -504,6 +712,16 @@ body.is-mac-electron .mac-spacer {
   background: #15803d;
   border-color: #4ade80;
   color: #fff;
+}
+.micro-btn.keylock-btn {
+  font-size: 12px;
+  color: #94a3b8;
+}
+.micro-btn.keylock-btn.active {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
 }
 
 .platter-and-pitch {
@@ -561,6 +779,7 @@ body.is-mac-electron .mac-spacer {
 
 /* ==================== CENTER VERTICAL WAVEFORMS ==================== */
 .center-wave-col {
+  position: relative;
   width: 224px;
   min-width: 210px;
   background: #050608;
@@ -570,13 +789,13 @@ body.is-mac-electron .mac-spacer {
   flex-direction: column;
 }
 body.view-horizontal .center-wave-col {
-  width: 140px;
-  min-width: 136px;
-  justify-content: flex-end;
-  background: #111318;
+  width: 118px;
+  min-width: 114px;
+  background: #0c0e13;
 }
 body.view-horizontal .center-wave-canvas {
-  display: none;
+  display: block;
+  cursor: default;
 }
 
 .center-wave-canvas {
@@ -781,9 +1000,12 @@ body.view-horizontal .center-wave-canvas {
   flex-direction: column;
   gap: 4px;
 }
+.fx-slot-card.armed {
+  border-color: #3b5578;
+}
 .fx-slot-card.on {
   border-color: #1ea7fd;
-  box-shadow: inset 0 0 0 1px rgba(30, 167, 253, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(30, 167, 253, 0.35), 0 0 8px rgba(30, 167, 253, 0.18);
 }
 .fx-slot-top {
   display: flex;

@@ -19,14 +19,15 @@
         <option value="vertical" selected>Vertical</option>
         <option value="horizontal">Horizontal</option>
       </select>
-      <button id="btnZoomOut" class="top-btn" title="Alejar forma de onda">-</button>
-      <button id="btnZoomIn" class="top-btn" title="Acercar forma de onda">+</button>
+      <button id="btnZoomOut" class="top-btn" title="Alejar forma de onda (-)">🔍-</button>
+      <button id="btnZoomIn" class="top-btn" title="Acercar forma de onda (+)">🔍+</button>
       <button id="btnToggleMixer" class="top-btn" title="Mostrar/Ocultar Mixer EQ 3 bandas y Filtro">MIXER</button>
       <button id="btnToggleFx" class="top-btn active-blue" title="Mostrar/Ocultar 3-Slot Multi-FX + Reverb Pro (27 Efectos)">FX PRO</button>
       <button id="btnToggleStems" class="top-btn" title="Mostrar/Ocultar Stems en vivo (Vocal / Melodía / Bajo)">STEMS</button>
       <button id="btnToggleSampler" class="top-btn" title="Mostrar/Ocultar Sampler SP-6">SP-6</button>
       <button id="btnToggleRec" class="top-btn" title="Grabación de sesión WAV">REC</button>
       <button id="btnMidi" class="top-btn" title="Conectar / Mapear controlador USB MIDI">MIDI</button>
+      <button id="btnHeadphonesOut" class="top-btn" title="Activar salida de Audífonos 4 canales del DDJ-REV1 (Preescucha CUE 1/2 separada del Master)">🎧 REV1</button>
     </div>
 
     <div class="topbar-brand">
@@ -39,6 +40,11 @@
       <span class="master-lbl">Master</span>
       <canvas id="masterLedCanvas" class="master-led" width="110" height="14"></canvas>
       <input id="masterVolSlider" class="mini-range" type="range" min="0" max="1.5" step="0.01" value="0.92" title="Volumen Master" />
+      <div id="cpuMeterWrap" class="cpu-meter-wrap" title="Uso de CPU y RAM de tu laptop en tiempo real">
+        <span class="cpu-lbl">CPU</span>
+        <div class="cpu-bar-track"><div id="cpuBarFill" class="cpu-bar-fill"></div></div>
+        <span id="cpuPctText" class="cpu-pct">--%</span>
+      </div>
       <span id="platformBadge" class="top-chip" title="Multiplataforma macOS y Windows">MAC / WIN</span>
       <button id="btnExpansions" class="top-btn" title="Ver todas las Expansiones y Packs de Efectos activados">Expansions</button>
       <span id="clockDisplay" class="clock-text">00:00</span>
@@ -48,6 +54,31 @@
   <!-- HORIZONTAL WAVEFORM BAR (only visible when View = Horizontal) -->
   <section id="horizontalWaveBar" class="horizontal-wave-bar hidden">
     <canvas id="horizontalWaveCanvas"></canvas>
+    <div class="wave-zoom-hud" title="Zoom de ondas (también puedes usar la rueda/trackpad sobre la onda)">
+      <button class="wz-btn" data-wzoom="out" title="Alejar onda">−</button>
+      <button class="wz-val" data-wzoom="reset" title="Restablecer Zoom 1.0x">1.0x</button>
+      <button class="wz-btn" data-wzoom="in" title="Acercar onda">+</button>
+    </div>
+  </section>
+
+  <!-- SMART BEATMATCH & PHASE ALIGNMENT STRIP (BPM Match + Clash Alert + Opt-In Beat Assist) -->
+  <section id="beatMatchStrip" class="beatmatch-strip">
+    <div class="bm-left">
+      <span class="bm-deck-tag d1">D1 <strong id="bmBpm1">---.-</strong></span>
+      <span class="bm-sep">vs</span>
+      <span class="bm-deck-tag d2">D2 <strong id="bmBpm2">---.-</strong></span>
+    </div>
+
+    <div class="bm-center">
+      <span class="bm-meter-lbl">FASE</span>
+      <canvas id="phaseMeterCanvas" class="phase-meter-canvas" width="144" height="14" title="Medidor de fase de bombos/bases en vivo (Deck 1 vs Deck 2)"></canvas>
+      <span id="beatMatchStatus" class="bm-status idle">Carga 2 pistas para monitor de mezcla</span>
+    </div>
+
+    <div class="bm-right">
+      <button id="btnBeatAssist" class="bm-assist-btn" title="Activar/Desactivar Asistente Inteligente de Cuadre (solo actúa cuando tú lo activas)">⚡ ASISTENTE: OFF</button>
+      <button id="btnBeatAlignNow" class="bm-align-btn hidden" title="Cuadrar BPM y fase de las bases al instante">CUADRAR AHORA</button>
+    </div>
   </section>
 
   <!-- UPPER DUAL-DECK STAGE (Classic Vertical-Center Architecture) -->
@@ -59,6 +90,7 @@
         <button class="edge-icon active" data-deck="1" data-padmode="cue" title="Hot Cues (1-8)">●</button>
         <button class="edge-icon" data-deck="1" data-padmode="loop" title="Auto-Loop Pads">↻</button>
         <button class="edge-icon" data-deck="1" data-padmode="sampler" title="Sampler Pads">▦</button>
+        <button class="edge-icon" data-deck="1" data-padmode="tricks" title="Jugadas de Plato Automáticas (Estilo DJ Sonicko)">◎</button>
         <button id="btnBrake1" class="edge-icon" title="Freno de vinilo (Brake Stop)">⏹</button>
       </div>
 
@@ -76,7 +108,6 @@
           <div class="lcd-right-meta">
             <span id="d1Key" class="key-pill">--</span>
             <span id="d1Duration" class="lcd-dur">00:00.0</span>
-            <button id="d1KeyLock" class="mini-sq" title="Key Lock">♪</button>
             <button id="d1NudgeBack" class="mini-sq" title="Retroceder fase">&lt;</button>
             <button id="d1NudgeFwd" class="mini-sq" title="Adelantar fase">&gt;</button>
           </div>
@@ -112,8 +143,9 @@
             <div class="platter-top-bar">
               <button id="d1SyncOff" class="micro-btn" title="Quitar Sync">OFF</button>
               <button id="d1Sync" class="micro-btn sync-btn" title="Sincronizar BPM con Deck 2 (S)">SYNC</button>
-              <button id="d1Cue" class="micro-btn cue-btn" title="Cue (W) • Clic der: Play desde Cue">◀</button>
+              <button id="d1Cue" class="micro-btn cue-btn" title="Cue (W) • Mantener: Preescucha • Clic der: Play desde Cue">◀</button>
               <button id="d1Play" class="micro-btn play-btn" title="Play / Pause (Q)">▶</button>
+              <button id="d1KeyLock" class="micro-btn keylock-btn active" title="Key Lock / Master Tempo (mantiene el tono de la voz al subir o bajar BPM)">♪</button>
             </div>
             <div class="platter-and-pitch">
               <canvas id="d1PlatterCanvas" class="platter-canvas" width="156" height="156" title="Arrastra para hacer Scratch"></canvas>
@@ -132,7 +164,12 @@
 
     <!-- ==================== CENTER VERTICAL WAVEFORMS ==================== -->
     <section id="centerWaveColumn" class="center-wave-col">
-      <canvas id="centerWaveCanvas" class="center-wave-canvas" title="Arrastra verticalmente para mover la pista"></canvas>
+      <canvas id="centerWaveCanvas" class="center-wave-canvas" title="Arrastra verticalmente para mover la pista • Rueda/Trackpad para Zoom"></canvas>
+      <div class="wave-zoom-hud wave-zoom-vertical" title="Zoom de ondas (también puedes usar rueda/trackpad)">
+        <button class="wz-btn" data-wzoom="out" title="Alejar onda">−</button>
+        <button class="wz-val" data-wzoom="reset" title="Restablecer Zoom 1.0x">1.0x</button>
+        <button class="wz-btn" data-wzoom="in" title="Acercar onda">+</button>
+      </div>
       <div class="micro-crossfader-bar">
         <span class="cf-tag d1">1</span>
         <input id="microCrossfader" class="micro-cf-slider" type="range" min="-1" max="1" step="0.01" value="0" title="Crossfader Deck 1 ↔ Deck 2 (Doble clic = Centro)" />
@@ -157,7 +194,6 @@
           <div class="lcd-right-meta">
             <span id="d2Key" class="key-pill">--</span>
             <span id="d2Duration" class="lcd-dur">00:00.0</span>
-            <button id="d2KeyLock" class="mini-sq" title="Key Lock">♪</button>
             <button id="d2NudgeBack" class="mini-sq" title="Retroceder fase">&lt;</button>
             <button id="d2NudgeFwd" class="mini-sq" title="Adelantar fase">&gt;</button>
           </div>
@@ -169,8 +205,9 @@
             <div class="platter-top-bar">
               <button id="d2SyncOff" class="micro-btn" title="Quitar Sync">OFF</button>
               <button id="d2Sync" class="micro-btn sync-btn" title="Sincronizar BPM con Deck 1 (L)">SYNC</button>
-              <button id="d2Cue" class="micro-btn cue-btn" title="Cue (O) • Clic der: Play desde Cue">◀</button>
+              <button id="d2Cue" class="micro-btn cue-btn" title="Cue (O) • Mantener: Preescucha • Clic der: Play desde Cue">◀</button>
               <button id="d2Play" class="micro-btn play-btn" title="Play / Pause (P)">▶</button>
+              <button id="d2KeyLock" class="micro-btn keylock-btn active" title="Key Lock / Master Tempo (mantiene el tono de la voz al subir o bajar BPM)">♪</button>
             </div>
             <div class="platter-and-pitch">
               <div class="pitch-rail">
@@ -215,6 +252,7 @@
         <button class="edge-icon active" data-deck="2" data-padmode="cue" title="Hot Cues (1-8)">●</button>
         <button class="edge-icon" data-deck="2" data-padmode="loop" title="Auto-Loop Pads">↻</button>
         <button class="edge-icon" data-deck="2" data-padmode="sampler" title="Sampler Pads">▦</button>
+        <button class="edge-icon" data-deck="2" data-padmode="tricks" title="Jugadas de Plato Automáticas (Estilo DJ Sonicko)">◎</button>
         <button id="btnBrake2" class="edge-icon" title="Freno de vinilo (Brake Stop)">⏹</button>
       </div>
     </section>

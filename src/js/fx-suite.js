@@ -138,10 +138,13 @@ class DjFxSlot {
 
     this.dryGain = ctx.createGain();
     this.wetGain = ctx.createGain();
+    this.sendGain = ctx.createGain();
     this.dryGain.gain.value = 1;
     this.wetGain.gain.value = 0;
+    this.sendGain.gain.value = 1;
 
     this.input.connect(this.dryGain);
+    this.input.connect(this.sendGain);
     this.dryGain.connect(this.output);
     this.wetGain.connect(this.output);
 
@@ -153,6 +156,7 @@ class DjFxSlot {
 
     this.activeNodes = [];
     this.activeOscs = [];
+    this.tailCleanupTimer = null;
     this.delayRef = null;
     this.lfoRef = null;
     this.filterRef = null;
@@ -160,7 +164,28 @@ class DjFxSlot {
     this.feedbackRef = null;
   }
 
+  hasNaturalTail(tp) {
+    return (
+      tp === 'reverb_pro' || tp === 'epic_reverb' || tp === 'space_verb' ||
+      tp === 'plate_reverb' || tp === 'echo_out' || tp === 'echo' ||
+      tp === 'hpf_echo' || tp === 'lpf_echo' || tp === 'tape_echo' ||
+      tp === 'vinyl_echo' || tp === 'crush_echo' || tp === 'side_delay'
+    );
+  }
+
+  getTailDecayMs(tp) {
+    if (tp === 'space_verb') return 7200;
+    if (tp === 'epic_reverb' || tp === 'echo_out') return 6000;
+    if (tp === 'reverb_pro') return 4200;
+    if (tp === 'plate_reverb') return 2600;
+    return 3500;
+  }
+
   teardownGraph() {
+    if (this.tailCleanupTimer) {
+      clearTimeout(this.tailCleanupTimer);
+      this.tailCleanupTimer = null;
+    }
     for (const o of this.activeOscs) {
       try { o.stop(); o.disconnect(); } catch {}
     }
@@ -171,8 +196,7 @@ class DjFxSlot {
     }
     this.activeNodes = [];
 
-    try { this.input.disconnect(); } catch {}
-    this.input.connect(this.dryGain);
+    try { this.sendGain.disconnect(); } catch {}
 
     this.delayRef = null;
     this.lfoRef = null;
@@ -182,6 +206,7 @@ class DjFxSlot {
   }
 
   configure({ type, enabled, depth, beatDiv, bpm, tone }) {
+    const prevType = this.type;
     const typeChanged = type !== undefined && type !== this.type;
     const enableChanged = enabled !== undefined && enabled !== this.enabled;
 
@@ -195,13 +220,36 @@ class DjFxSlot {
     const t = this.ctx.currentTime;
 
     if (!this.enabled || this.type === 'off' || this.depth <= 0.005) {
+      // For Reverb Pro / Echo tails: close sendGain cleanly and let existing tail ring out naturally!
+      if (!typeChanged && this.activeNodes.length > 0 && this.hasNaturalTail(prevType)) {
+        this.sendGain.gain.setTargetAtTime(0, t, 0.015);
+        this.dryGain.gain.setTargetAtTime(1, t, 0.025);
+        if (this.tailCleanupTimer) clearTimeout(this.tailCleanupTimer);
+        this.tailCleanupTimer = setTimeout(() => {
+          this.tailCleanupTimer = null;
+          if (!this.enabled || this.type === 'off' || this.depth <= 0.005) {
+            this.wetGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
+            this.teardownGraph();
+          }
+        }, this.getTailDecayMs(prevType));
+        return;
+      }
+
       if (typeChanged || enableChanged) this.teardownGraph();
+      this.sendGain.gain.setTargetAtTime(0, t, 0.015);
       this.dryGain.gain.setTargetAtTime(1, t, 0.02);
       this.wetGain.gain.setTargetAtTime(0, t, 0.02);
       return;
     }
 
-    if (typeChanged || enableChanged || this.activeNodes.length === 0) {
+    if (this.tailCleanupTimer) {
+      clearTimeout(this.tailCleanupTimer);
+      this.tailCleanupTimer = null;
+    }
+
+    this.sendGain.gain.setTargetAtTime(1, t, 0.015);
+
+    if (typeChanged || this.activeNodes.length === 0) {
       this.buildGraph(safeBpm);
     }
     this.updateLiveParameters(safeBpm);
@@ -234,7 +282,7 @@ class DjFxSlot {
       const wetBoost = add(ctx.createGain());
       wetBoost.gain.value = tp === 'space_verb' ? 1.45 : (tp === 'epic_reverb' ? 1.35 : 1.25);
 
-      this.input.connect(preHpf);
+      this.sendGain.connect(preHpf);
       preHpf.connect(conv);
       conv.connect(postTone);
       postTone.connect(wetBoost);
@@ -259,7 +307,7 @@ class DjFxSlot {
       const verbMix = add(ctx.createGain());
       verbMix.gain.value = 0.65;
 
-      this.input.connect(hpf);
+      this.sendGain.connect(hpf);
       hpf.connect(delay);
       delay.connect(this.wetGain);
       delay.connect(conv);
@@ -284,7 +332,7 @@ class DjFxSlot {
       else if (tp === 'vinyl_echo') { filter.type = 'bandpass'; filter.frequency.value = 1350; filter.Q.value = 0.85; }
       else { filter.type = 'lowpass'; filter.frequency.value = tp === 'tape_echo' ? 2400 : 4800; }
 
-      this.input.connect(delay);
+      this.sendGain.connect(delay);
       let node = delay;
 
       if (tp === 'tape_echo') {
@@ -342,7 +390,7 @@ class DjFxSlot {
       this.feedbackRef = fb;
       fb.gain.value = tp === 'jet_flanger' ? 0.78 : 0.54;
 
-      this.input.connect(delay);
+      this.sendGain.connect(delay);
       delay.connect(this.wetGain);
       delay.connect(fb);
       fb.connect(delay);
@@ -352,7 +400,7 @@ class DjFxSlot {
     // 5. PHASER
     if (tp === 'phaser') {
       const stages = [];
-      let prev = this.input;
+      let prev = this.sendGain;
       for (let i = 0; i < 4; i++) {
         const ap = add(ctx.createBiquadFilter());
         ap.type = 'allpass';
@@ -394,7 +442,7 @@ class DjFxSlot {
         lg.connect(flt.frequency);
         lfo.start();
       }
-      this.input.connect(flt);
+      this.sendGain.connect(flt);
       if (tp === 'lofi_radio') {
         const sat = add(ctx.createWaveShaper());
         sat.curve = makeDriveCurve(0.45);
@@ -421,7 +469,7 @@ class DjFxSlot {
       lfoAmt.connect(gateGain.gain);
       lfo.start();
 
-      let src = this.input;
+      let src = this.sendGain;
       if (tp === 'shredder') {
         const drv = add(ctx.createWaveShaper());
         drv.curve = makeDriveCurve(0.55);
@@ -440,7 +488,7 @@ class DjFxSlot {
       shaper.oversample = '2x';
       const trim = add(ctx.createGain());
       trim.gain.value = 0.78;
-      this.input.connect(shaper);
+      this.sendGain.connect(shaper);
       shaper.connect(trim);
       trim.connect(this.wetGain);
       return;
